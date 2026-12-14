@@ -1,26 +1,87 @@
 ---
 // Dynamic article route, server-side rendered on Cloudflare.
 // Fetches the article from Neon Postgres by slug, emits pure HTML.
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { configureTursoFromRuntime, getDb } from '../../db/client';
 import { articles } from '../../db/schema';
 
 configureTursoFromRuntime(Astro.locals.runtime?.env);
 const db = getDb();
+const gsv = (Astro.locals.runtime?.env as Record<string, unknown> | undefined)?.GOOGLE_SITE_VERIFICATION;
 
 const { slug } = Astro.params;
+// Only published stories are public. Drafts (e.g. DM cars awaiting admin
+// approval) and removed items 404 here even though they exist in the DB.
 const [article] = slug
-  ? await db.select().from(articles).where(eq(articles.slug, slug))
+  ? await db.select().from(articles).where(and(eq(articles.slug, slug), eq(articles.status, 'published')))
   : [];
 
 if (!article) {
   Astro.response.status = 404;
 }
 
-const publishedISO = article?.published_at.toISOString() ?? null;
+const publishedISO = article?.published_at?.toISOString() ?? null;
 const author = article?.author ?? null;
 const category = article?.category ?? null;
-const summary = article ? article.content.replace(/\s+/g, ' ').trim().slice(0, 160) : '';
+const contentFlat = article?.content ? article.content.replace(/\s+/g, ' ').trim() : '';
+const summary = article?.summary ? article.summary.replace(/\s+/g, ' ').trim().slice(0, 200) : contentFlat.slice(0, 160);
+
+// DM Motor Group automotive payload (JSON in articles.dm_data), when present.
+let dm: any = null;
+if (article?.dm_data) {
+  try { dm = JSON.parse(article.dm_data); } catch { dm = null; }
+}
+const dmVehicle = dm?.vehicle || null;
+const dmImages: string[] = Array.isArray(dm?.images) ? dm.images.filter((u: unknown) => typeof u === 'string') : [];
+const dmVideo = typeof dm?.video === 'string' ? dm.video : '';
+const listingUrl = (typeof dm?.listing_url === 'string' && dm.listing_url) || article?.link || '';
+const fmtPrice = (v: any) => (v?.price ? `${v.currency || 'USD'} ${Number(v.price).toLocaleString('en-US')}` : '');
+const specRows: Array<[string, string]> = dmVehicle ? [
+  ['Year', dmVehicle.year ? String(dmVehicle.year) : ''],
+  ['Price', fmtPrice(dmVehicle)],
+  ['Mileage', dmVehicle.mileage != null ? Number(dmVehicle.mileage).toLocaleString('en-US') : ''],
+  ['Engine', dmVehicle.engine || ''],
+  ['Transmission', dmVehicle.transmission || ''],
+  ['Fuel', dmVehicle.fuel || ''],
+  ['Body type', dmVehicle.body_type || ''],
+  ['Exterior colour', dmVehicle.exterior_color || ''],
+  ['Interior colour', dmVehicle.interior_color || ''],
+  ['Condition', dmVehicle.condition || ''],
+  ['Location', dmVehicle.location || '']
+].filter((r) => r[1]) : [];
+const vehicleLd = dmVehicle ? {
+  '@context': 'https://schema.org',
+  '@type': 'Car',
+  name: [dmVehicle.year, dmVehicle.brand, dmVehicle.model].filter(Boolean).join(' ') || article?.title,
+  brand: dmVehicle.brand ? { '@type': 'Brand', name: dmVehicle.brand } : undefined,
+  model: dmVehicle.model || undefined,
+  vehicleModelDate: dmVehicle.year ? String(dmVehicle.year) : undefined,
+  bodyType: dmVehicle.body_type || undefined,
+  fuelType: dmVehicle.fuel || undefined,
+  vehicleTransmission: dmVehicle.transmission || undefined,
+  color: dmVehicle.exterior_color || undefined,
+  vehicleIdentificationNumber: dmVehicle.vin || undefined,
+  mileageFromOdometer: dmVehicle.mileage != null ? { '@type': 'QuantitativeValue', value: Number(dmVehicle.mileage), unitCode: 'KMI' } : undefined,
+  image: dmImages.length ? dmImages : undefined,
+  url: listingUrl || undefined,
+  offers: dmVehicle.price ? {
+    '@type': 'Offer',
+    url: listingUrl,
+    priceCurrency: dmVehicle.currency || 'USD',
+    price: dmVehicle.price,
+    availability: dm?.dm_status === 'sold' ? 'https://schema.org/SoldOut' : dm?.dm_status === 'reserved' ? 'https://schema.org/LimitedAvailability' : 'https://schema.org/InStock',
+    seller: { '@type': 'Organization', name: 'DM Motor Group', url: 'https://dmmotorgroup.com' }
+  } : undefined
+} : null;
+const breadcrumbLd = article ? {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.worldfront.news/' },
+    { '@type': 'ListItem', position: 2, name: category === 'automotive' ? 'Automotive' : 'News', item: 'https://www.worldfront.news/' },
+    { '@type': 'ListItem', position: 3, name: article.title, item: `https://www.worldfront.news/news/${slug}` }
+  ]
+} : null;
 
 // Content body: split paragraphs on blank lines. Text is auto-escaped by Astro
 // (no client JS, no user HTML is ever interpreted).
@@ -41,6 +102,7 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
     {article?.featured_image && <meta property="og:image" content={article.featured_image} />}
     <meta property="og:url" content={`https://www.worldfront.news/news/${slug ?? ''}`} />
     <meta name="twitter:card" content={article?.featured_image ? 'summary_large_image' : 'summary'} />
+    {gsv ? <meta name="google-site-verification" content={String(gsv)} /> : null}
 
     {
       article && (
@@ -53,10 +115,13 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
           "dateModified": publishedISO,
           "image": article.featured_image || undefined,
           "articleSection": category ?? 'news',
-          "mainEntityOfPage": `https://www.worldfront.news/news/${slug}`
+          "publisher": { "@type": "Organization", "name": "WorldFront.News", "url": "https://www.worldfront.news", "logo": { "@type": "ImageObject", "url": "https://www.worldfront.news/icons/icon-192.png" } },
+          "mainEntityOfPage": { "@type": "WebPage", "@id": `https://www.worldfront.news/news/${slug}` }
         })} />
       )
     }
+    {vehicleLd && <script type="application/ld+json" set:html={JSON.stringify(vehicleLd)} />}
+    {breadcrumbLd && <script type="application/ld+json" set:html={JSON.stringify(breadcrumbLd)} />}
   </head>
   <body>
     {
@@ -83,6 +148,29 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
           <article>
             {paragraphs.map((p) => <p>{p}</p>)}
           </article>
+          {dmVehicle && listingUrl && (
+            <section class="vehicle-card" aria-label="Vehicle listing at DM Motor Group">
+              {specRows.length > 0 && (
+                <table class="spec-table">
+                  <tbody>
+                    {specRows.map(([k, val]) => (
+                      <tr><th scope="row">{k}</th><td>{val}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {dmImages.length > 1 && (
+                <div class="gallery">
+                  {dmImages.slice(1, 6).map((src) => <img src={src} alt="" width="240" height="160" loading="lazy" />)}
+                </div>
+              )}
+              <p class="vehicle-cta">
+                <a class="btn-view" href={listingUrl} rel="noopener">View Vehicle at DM Motor Group</a>
+                {dmVideo && <a class="btn-video" href={dmVideo} rel="noopener">Watch the walkaround video</a>}
+              </p>
+              <p class="vehicle-note">Listing, price and availability are confirmed by DM Motor Group on their website.</p>
+            </section>
+          )}
         </>
       ) : (
         <main style="padding:3rem 1rem;text-align:center">
@@ -101,4 +189,15 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
   h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .75rem; }
   .byline { color: #555; font-size: .9rem; }
   article p { margin: 0 0 .9rem; }
+  .vehicle-card { border: 1px solid #ddd; border-radius: 12px; padding: 1rem; margin: 1.5rem 0; background: #fafafa; }
+  .spec-table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: .95rem; }
+  .spec-table th, .spec-table td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+  .spec-table th { width: 38%; color: #555; font-weight: 600; }
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; margin-bottom: 1rem; }
+  .gallery img { width: 100%; height: auto; border-radius: 8px; }
+  .vehicle-cta { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0; }
+  .btn-view { display: inline-block; background: #b00; color: #fff; text-decoration: none; font-weight: 700; padding: .8rem 1.4rem; border-radius: 8px; }
+  .btn-video { display: inline-block; border: 1px solid #b00; color: #b00; text-decoration: none; font-weight: 600; padding: .8rem 1.2rem; border-radius: 8px; }
+  .vehicle-note { color: #666; font-size: .85rem; margin: .75rem 0 0; }
+  @media (min-width: 640px) { .gallery { grid-template-columns: repeat(3, 1fr); } }
 </style>

@@ -12,7 +12,13 @@ export const articles = sqliteTable(
     published_at: integer('published_at', { mode: 'timestamp' }).notNull().defaultNow(),
     category: text('category', { length: 80 }).notNull().default('news'),
     // Cloud Turso DB (legacy schema) stores the image URL in `image`.
-    featured_image: text('image')
+    featured_image: text('image'),
+    summary: text('summary'),
+    link: text('link'),
+    source_name: text('source_name'),
+    status: text('status').default('published'),
+    // DM Motor Group vehicle facts (JSON) for automotive articles; null otherwise.
+    dm_data: text('dm_data')
   },
   (t) => [index('articles_slug_idx').on(t.slug), index('articles_published_at_idx').on(t.published_at)]
 );

@@ -1,11 +1,26 @@
 ---
-// Front page — 15 most recent articles, server-rendered, pure HTML.
-import { desc } from 'drizzle-orm';
+// Front page — 15 most recent published articles, server-rendered, pure HTML.
+import { desc, eq } from 'drizzle-orm';
 import { configureTursoFromRuntime, getDb } from '../db/client';
 import { articles } from '../db/schema';
 
 configureTursoFromRuntime(Astro.locals.runtime?.env);
 const db = getDb();
+const gsv = (Astro.locals.runtime?.env as Record<string, unknown> | undefined)?.GOOGLE_SITE_VERIFICATION;
+const SITE = 'https://www.worldfront.news';
+const orgLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'WorldFront.News',
+  url: SITE,
+  logo: { '@type': 'ImageObject', url: SITE + '/icons/icon-192.png' }
+};
+const webSiteLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'WorldFront.News',
+  url: SITE
+};
 
 const latest = await db
   .select({
@@ -17,6 +32,7 @@ const latest = await db
     author: articles.author
   })
   .from(articles)
+  .where(eq(articles.status, 'published'))
   .orderBy(desc(articles.published_at))
   .limit(15);
 ---
@@ -27,6 +43,16 @@ const latest = await db
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>WorldFront.News — trusted news from every country in the world</title>
     <meta name="description" content="WorldFront.News — real news from every corner of the world." />
+    <link rel="canonical" href="https://www.worldfront.news/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="WorldFront.News" />
+    <meta property="og:title" content="WorldFront.News — trusted news from every country in the world" />
+    <meta property="og:description" content="WorldFront.News — real news from every corner of the world." />
+    <meta property="og:url" content="https://www.worldfront.news/" />
+    <meta name="twitter:card" content="summary" />
+    {gsv ? <meta name="google-site-verification" content={String(gsv)} /> : null}
+    <script type="application/ld+json" set:html={JSON.stringify(orgLd)} />
+    <script type="application/ld+json" set:html={JSON.stringify(webSiteLd)} />
   </head>
   <body>
     <h1>WorldFront.News</h1>
@@ -41,7 +67,7 @@ const latest = await db
               <h2 style="margin:.25rem 0" >{a.title}</h2>
             </a>
             <p style="color:#555;font-size:.85rem;margin:0">
-              {a.category} · {a.published_at.toDateString()}
+              {a.category} · {a.published_at ? a.published_at.toDateString() : ''}
             </p>
           </li>
         ))
