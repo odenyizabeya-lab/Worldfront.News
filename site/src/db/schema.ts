@@ -11,11 +11,8 @@ export const articles = sqliteTable(
     author: text('author', { length: 150 }).notNull().default('Editorial'),
     published_at: integer('published_at', { mode: 'timestamp' }).notNull().defaultNow(),
     category: text('category', { length: 80 }).notNull().default('news'),
-    featured_image: text('featured_image'),
-    // Optional: store <img> width/height so the SSR page can reserve space
-    // (CLS-friendly even with zero client JavaScript).
-    image_width: integer('image_width'),
-    image_height: integer('image_height')
+    // Cloud Turso DB (legacy schema) stores the image URL in `image`.
+    featured_image: text('image')
   },
   (t) => [index('articles_slug_idx').on(t.slug), index('articles_published_at_idx').on(t.published_at)]
 );

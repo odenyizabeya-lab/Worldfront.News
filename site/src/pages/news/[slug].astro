@@ -67,8 +67,8 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
               <img
                 src={article.featured_image}
                 alt={article.title}
-                width={article.image_width ?? 1200}
-                height={article.image_height ?? 630}
+                width={1200}
+                height={630}
                 loading="eager"
                 fetchpriority="high"
               />

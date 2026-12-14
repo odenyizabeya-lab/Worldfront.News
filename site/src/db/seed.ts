@@ -16,9 +16,7 @@ const samples = [
       'Markets opened cautiously this morning as major central banks signalled a pause on rate adjustments.\n\nThe tone in equities was stable, with technology shares leading modest gains in Asia and Europe. Analysts said the calm reflects confidence that inflation pressures are cooling across the largest economies.\n\nTrading desks expect the focus to shift to employment data later this week, which could set the direction into the next quarter.',
     author: 'Jane Reporter',
     category: 'business',
-    featured_image: 'https://images.example.com/markets.jpg',
-    image_width: 1200,
-    image_height: 630
+    featured_image: 'https://images.example.com/markets.jpg'
   },
   {
     title: 'Scientists detail breakthrough in fusion energy research',
@@ -27,9 +25,7 @@ const samples = [
       'A research consortium reported a new milestone in controlled fusion, sustaining a high-energy plasma for over an hour.\n\nThe experiment, conducted in a magnetic confinement facility, produced a stable reaction that generation projects say could be scaled. Researchers cautioned that commercial power remains years away, but the result narrows the engineering gap significantly.\n\nFunding agencies described the result as repeatable and independently verified.',
     author: 'Dr. Alex Chen',
     category: 'science',
-    featured_image: 'https://images.example.com/fusion.jpg',
-    image_width: 1200,
-    image_height: 630
+    featured_image: 'https://images.example.com/fusion.jpg'
   },
   {
     title: 'City leaders approve new public transport corridor',
@@ -38,9 +34,7 @@ const samples = [
       'Councillors voted to approve a new light-rail corridor connecting the airport with the central business district.\n\nConstruction is expected to begin next spring, with completion targeted in four years. The route will add eleven stations and is projected to cut peak-hour travel across the city by a quarter.\n\nFunding combines national grants and a regional transport levy agreed earlier this year.',
     author: 'Ministry Correspondent',
     category: 'politics',
-    featured_image: null,
-    image_width: null,
-    image_height: null
+    featured_image: null
   }
 ];
 

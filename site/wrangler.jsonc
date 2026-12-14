@@ -1,0 +1,8 @@
+{
+  // Cloudflare Pages deployment config for the Astro news site.
+  // Rename to YOUR project name (must be unique on pages.dev).
+  "name": "worldfront-news-site",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-09-08",
+  "compatibility_flags": ["nodejs_compat"]
+}
