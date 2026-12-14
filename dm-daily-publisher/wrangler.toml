@@ -1,0 +1,10 @@
+name = "worldfront-dm-publisher"
+main = "index.js"
+compatibility_date = "2026-09-08"
+compatibility_flags = ["nodejs_compat"]
+keep_vars = true
+
+# Hourly: the endpoint enforces the daily quota (dm_daily_quota, default 4),
+# so most hourly runs are cheap no-ops after the quota is met.
+[triggers]
+crons = ["15 * * * *"]

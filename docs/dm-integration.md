@@ -168,6 +168,20 @@ publishing + indexing requests move the needle over weeks, not instantly.
 - ⏳ Legacy Express backend: deploy with the Turso migration commit;
   set the env vars above. WorldFront admin panel lives there.
 
+## Daily car publishing (4 articles/day)
+
+Enabled via settings `dm_daily_publish=1`, `dm_daily_quota=4` (Turso `settings`):
+
+- `POST /api/dm-publish-due` (Astro, `x-dm-secret` auth) publishes the oldest
+  DM drafts up to the remaining daily quota (UTC day), then no-ops.
+- Cloudflare Worker **`worldfront-dm-publisher`** (`dm-daily-publisher/`)
+  runs hourly (`15 * * * *`) and calls that endpoint. Secret:
+  `DM_MOTOR_WEBHOOK_SECRET` on both the Worker and the Pages project.
+- Published car articles embed the listing's walkaround video
+  (`<video controls poster=…>`) when `dm_data.video` exists.
+- To change the pace: set `dm_daily_quota` (1–20). To pause: set
+  `dm_daily_publish=0`. Manual trigger: POST the endpoint with the secret.
+
 ## Troubleshooting
 
 - Article stuck as draft → by design (approval). Approve in DM Cars panel or

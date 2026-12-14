@@ -150,6 +150,9 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
           </article>
           {dmVehicle && listingUrl && (
             <section class="vehicle-card" aria-label="Vehicle listing at DM Motor Group">
+              {dmVideo && (
+                <video class="vehicle-video" controls preload="metadata" playsinline poster={article.featured_image || undefined} src={dmVideo} aria-label="Walkaround video presentation" />
+              )}
               {specRows.length > 0 && (
                 <table class="spec-table">
                   <tbody>
@@ -190,6 +193,7 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
   .byline { color: #555; font-size: .9rem; }
   article p { margin: 0 0 .9rem; }
   .vehicle-card { border: 1px solid #ddd; border-radius: 12px; padding: 1rem; margin: 1.5rem 0; background: #fafafa; }
+  .vehicle-video { width: 100%; height: auto; border-radius: 10px; margin-bottom: 1rem; background: #000; display: block; }
   .spec-table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: .95rem; }
   .spec-table th, .spec-table td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
   .spec-table th { width: 38%; color: #555; font-weight: 600; }
