@@ -142,7 +142,7 @@ export const POST: APIRoute = async (context) => {
   const event = clean(body?.event || 'vehicle_upsert').toLowerCase();
   const vehicleId = String(vehicle?.id ?? '').trim();
   if (!vehicleId) return json({ error: 'vehicle.id is required' }, 400);
-  if (event !== 'vehicle_deleted' && event !== 'vehicle_unlisted' && (!clean(vehicle.brand) || !clean(vehicle.model) || !clean(vehicle.slug))) {
+  if (event !== 'vehicle_deleted' && event !== 'vehicle_unlisted' && event !== 'youtube_published' && (!clean(vehicle.brand) || !clean(vehicle.model) || !clean(vehicle.slug))) {
     return json({ error: 'vehicle brand, model and slug are required' }, 400);
   }
 
@@ -151,6 +151,19 @@ export const POST: APIRoute = async (context) => {
   const nowTs = Math.floor(Date.now() / 1000);
   const existingRes = await client.execute({ sql: 'SELECT * FROM articles WHERE guid = ?', args: [guid] });
   const existing = existingRes.rows[0] as any;
+
+  if (event === 'youtube_published') {
+    const ytUrl = clean(body?.youtube?.url || body?.youtubeUrl || '');
+    const ytId = clean(body?.youtube?.videoId || body?.youtubeVideoId || '');
+    if (!existing) return json({ ok: true, skipped: 'no-article', guid });
+    if (!/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(ytUrl)) return json({ error: 'invalid youtube url' }, 400);
+    let data: any = {};
+    try { data = existing.dm_data ? JSON.parse(String(existing.dm_data)) : {}; } catch { data = {}; }
+    data.youtube_url = ytUrl;
+    if (ytId) data.youtube_video_id = ytId;
+    await client.execute({ sql: 'UPDATE articles SET dm_data=?, fetched_at=? WHERE guid=?', args: [JSON.stringify(data), nowTs, guid] });
+    return json({ ok: true, youtubeLinked: true, guid, slug: String(existing.slug), status: String(existing.status) });
+  }
 
   if (event === 'vehicle_deleted' || event === 'vehicle_unlisted') {
     if (existing) await client.execute({ sql: "UPDATE articles SET status='removed', fetched_at=? WHERE guid=?", args: [nowTs, guid] });

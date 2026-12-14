@@ -34,6 +34,9 @@ if (article?.dm_data) {
 const dmVehicle = dm?.vehicle || null;
 const dmImages: string[] = Array.isArray(dm?.images) ? dm.images.filter((u: unknown) => typeof u === 'string') : [];
 const dmVideo = typeof dm?.video === 'string' ? dm.video : '';
+const ytUrl = typeof dm?.youtube_url === 'string' ? dm.youtube_url : '';
+const ytMatch = ytUrl.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
+const youtubeId = ytMatch ? ytMatch[1] : '';
 const listingUrl = (typeof dm?.listing_url === 'string' && dm.listing_url) || article?.link || '';
 const fmtPrice = (v: any) => (v?.price ? `${v.currency || 'USD'} ${Number(v.price).toLocaleString('en-US')}` : '');
 const specRows: Array<[string, string]> = dmVehicle ? [
@@ -150,7 +153,9 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
           </article>
           {dmVehicle && listingUrl && (
             <section class="vehicle-card" aria-label="Vehicle listing at DM Motor Group">
-              {dmVideo && (
+              {youtubeId ? (
+                <iframe class="vehicle-yt" src={`https://www.youtube-nocookie.com/embed/${youtubeId}`} title="YouTube video presentation" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen />
+              ) : dmVideo && (
                 <video class="vehicle-video" controls preload="metadata" playsinline poster={article.featured_image || undefined} src={dmVideo} aria-label="Walkaround video presentation" />
               )}
               {specRows.length > 0 && (
@@ -194,6 +199,7 @@ const paragraphs = (article?.content ?? '').split(/\r?\n\s*\r?\n|\r?\n/).filter(
   article p { margin: 0 0 .9rem; }
   .vehicle-card { border: 1px solid #ddd; border-radius: 12px; padding: 1rem; margin: 1.5rem 0; background: #fafafa; }
   .vehicle-video { width: 100%; height: auto; border-radius: 10px; margin-bottom: 1rem; background: #000; display: block; }
+  .vehicle-yt { width: 100%; aspect-ratio: 16/9; height: auto; border: 0; border-radius: 10px; margin-bottom: 1rem; background: #000; display: block; }
   .spec-table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: .95rem; }
   .spec-table th, .spec-table td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: top; }
   .spec-table th { width: 38%; color: #555; font-weight: 600; }
